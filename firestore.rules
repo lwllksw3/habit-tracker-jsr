@@ -1,0 +1,108 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHabit(data) {
+      return data.keys().hasAll(['userId', 'title', 'block', 'frequency', 'completedDates', 'streak', 'archived', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'description', 'block', 'frequency', 'completedDates', 'streak', 'archived', 'createdAt', 'updatedAt', 'startDate', 'archivedFromDate', 'trackingType', 'targetValue', 'unit', 'numericProgress', 'isSingleDay', 'singleDate', 'repeatDays', 'category', 'colorSwatch'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && (!('description' in data) || (data.description is string && data.description.size() <= 300))
+        && (!('startDate' in data) || (data.startDate is string && data.startDate.size() <= 30))
+        && (!('archivedFromDate' in data) || (data.archivedFromDate is string && data.archivedFromDate.size() <= 30))
+        && (!('trackingType' in data) || data.trackingType in ['checklist', 'numeric'])
+        && (!('targetValue' in data) || data.targetValue is number)
+        && (!('unit' in data) || (data.unit is string && data.unit.size() <= 30))
+        && (!('numericProgress' in data) || data.numericProgress is map)
+        && (!('isSingleDay' in data) || data.isSingleDay is bool)
+        && (!('singleDate' in data) || (data.singleDate is string && data.singleDate.size() <= 30))
+        && (!('repeatDays' in data) || (data.repeatDays is list && data.repeatDays.size() <= 7))
+        && (!('category' in data) || data.category in ['fitness', 'work_study', 'mindfulness', 'health', 'learning', 'personal'])
+        && (!('colorSwatch' in data) || (data.colorSwatch is string && data.colorSwatch.size() <= 30))
+        && data.block in ['morning', 'deep_work', 'evening']
+        && data.frequency in ['daily', 'weekdays', 'weekends']
+        && data.completedDates is list && data.completedDates.size() <= 365
+        && (data.completedDates.size() == 0 || data.completedDates[0] is string)
+        && data.streak is int && data.streak >= 0
+        && data.archived is bool;
+    }
+
+    function isValidReflection(data) {
+      return data.keys().hasAll(['userId', 'date', 'mood', 'energy', 'focus', 'wins', 'bottlenecks', 'tomorrowIntent', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'date', 'mood', 'energy', 'focus', 'wins', 'bottlenecks', 'tomorrowIntent', 'updatedAt'])
+        && data.userId is string && data.userId == request.auth.uid
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.mood is number && data.mood >= 1 && data.mood <= 10
+        && data.energy is number && data.energy >= 1 && data.energy <= 10
+        && data.focus is number && data.focus >= 1 && data.focus <= 10
+        && data.wins is string && data.wins.size() <= 1000
+        && data.bottlenecks is string && data.bottlenecks.size() <= 1000
+        && data.tomorrowIntent is string && data.tomorrowIntent.size() <= 1000;
+    }
+
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /habits/{habitId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(habitId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidId(habitId)
+          && isValidHabit(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidId(habitId)
+          && isValidHabit(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().createdAt == existing().createdAt
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'block', 'frequency', 'completedDates', 'streak', 'archived', 'updatedAt', 'startDate', 'archivedFromDate', 'trackingType', 'targetValue', 'unit', 'numericProgress', 'isSingleDay', 'singleDate', 'repeatDays', 'category', 'colorSwatch']);
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(habitId);
+      }
+
+      match /reflections/{dateId} {
+        allow get: if isSignedIn() && request.auth.uid == userId && isValidId(dateId);
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidId(dateId)
+          && isValidReflection(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isSignedIn()
+          && request.auth.uid == userId
+          && isValidId(dateId)
+          && isValidReflection(incoming())
+          && incoming().updatedAt == request.time
+          && incoming().date == existing().date
+          && incoming().userId == existing().userId
+          && incoming().diff(existing()).affectedKeys().hasOnly(['mood', 'energy', 'focus', 'wins', 'bottlenecks', 'tomorrowIntent', 'updatedAt']);
+        allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(dateId);
+      }
+    }
+  }
+}

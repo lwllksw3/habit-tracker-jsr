@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pine: #122B2A;
+  --color-forest: #34564D;
+  --color-sage: #ABBBA0;
+  --color-stone: #BBA58D;
+  --color-linen: #E8E1D5;
+  --color-snow: #F7F5EF;
+
+  /* Named Palette aliases */
+  --color-deep-pine: #122B2A;
+  --color-forest-moss: #34564D;
+  --color-sage-mist: #ABBBA0;
+  --color-warm-stone: #BBA58D;
+}
+
+@layer base {
+  body {
+    background-color: #F7F5EF;
+    color: #122B2A;
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  
+  .font-mono,
+  .tabular-nums {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+

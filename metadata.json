@@ -1,0 +1,6 @@
+{
+  "name": "Process & Cadence",
+  "description": "An editorial personal productivity workspace with time-blocked routines, progress analytics charts, and daily reflection logs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
